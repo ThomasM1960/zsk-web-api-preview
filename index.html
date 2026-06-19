@@ -1,0 +1,802 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ZSK Web API – Preview (CreatePNG)</title>
+<style>
+  :root {
+    --bg: #1e2125;
+    --panel: #282c33;
+    --panel2: #2f343c;
+    --border: #3c424c;
+    --text: #e6e8ea;
+    --muted: #9aa3ad;
+    --accent: #4f8cff;
+    --accent-hi: #6ea2ff;
+    --ok: #4caf72;
+    --err: #e5564b;
+    --mono: ui-monospace, "Cascadia Code", Consolas, "Courier New", monospace;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font-family: "Segoe UI", system-ui, sans-serif; font-size: 14px;
+  }
+  header {
+    display: flex; align-items: center; gap: 12px;
+    padding: 12px 18px; background: var(--panel);
+    border-bottom: 1px solid var(--border);
+  }
+  header h1 { font-size: 16px; margin: 0; font-weight: 600; }
+  header .sub { color: var(--muted); font-size: 12px; }
+  .layout { display: grid; grid-template-columns: 460px 1fr; gap: 0; min-height: calc(100vh - 53px); }
+  @media (max-width: 880px) { .layout { grid-template-columns: 1fr; } }
+  .col { padding: 16px; overflow: auto; }
+  .col.left { background: var(--panel); border-right: 1px solid var(--border); }
+  fieldset { border: 1px solid var(--border); border-radius: 8px; margin: 0 0 14px; padding: 12px 14px; }
+  legend { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .5px; padding: 0 6px; }
+  label { display: block; font-size: 12px; color: var(--muted); margin: 8px 0 3px; }
+  input[type=text], input[type=number], input[type=url], textarea, select {
+    width: 100%; background: var(--panel2); color: var(--text);
+    border: 1px solid var(--border); border-radius: 6px; padding: 7px 9px;
+    font-family: inherit; font-size: 13px;
+  }
+  textarea { font-family: var(--mono); font-size: 12px; line-height: 1.45; resize: vertical; }
+  input:focus, textarea:focus, select:focus { outline: none; border-color: var(--accent); }
+  .row { display: flex; gap: 10px; }
+  .row > * { flex: 1; min-width: 0; }
+  .row .narrow { flex: 0 0 92px; }
+  .inline { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+  .inline input[type=checkbox] { width: 16px; height: 16px; accent-color: var(--accent); }
+  .inline label { margin: 0; color: var(--text); font-size: 13px; }
+  .needle-row { display: flex; gap: 6px; align-items: center; margin-bottom: 6px; }
+  .needle-row .nIdx { flex: 0 0 24px; color: var(--muted); font-size: 12px; text-align: right; }
+  .needle-row .nClr { flex: 1 1 80px; min-width: 0; }
+  .needle-row .nSwatch { flex: 0 0 38px; height: 32px; padding: 2px; border: 1px solid var(--border); border-radius: 6px; background: var(--panel2); cursor: pointer; }
+  .needle-row .nName { flex: 1 1 64px; min-width: 0; }
+  .needle-row .nDel { flex: 0 0 auto; padding: 6px 10px; line-height: 1; }
+  .cd { position: fixed; z-index: 1000; display: none; max-height: 260px; overflow: auto;
+    background: var(--panel2); border: 1px solid var(--accent); border-radius: 6px;
+    box-shadow: 0 8px 24px rgba(0,0,0,.5); min-width: 180px; }
+  .cd-row { display: flex; align-items: center; gap: 8px; padding: 5px 9px; cursor: pointer; font-size: 12px; }
+  .cd-row:hover { background: var(--accent); color: #fff; }
+  .cd-sw { flex: 0 0 18px; height: 18px; border-radius: 3px; border: 1px solid rgba(255,255,255,.3); }
+  .cd-id { font-family: var(--mono); }
+  .cd-rgb { margin-left: auto; color: var(--muted); font-size: 11px; }
+  .cd-row:hover .cd-rgb { color: #e8eefc; }
+  .cd-more { padding: 6px 9px; font-size: 11px; color: var(--muted); }
+  .btns { display: flex; gap: 10px; margin-top: 4px; }
+  button {
+    border: 1px solid var(--border); background: var(--panel2); color: var(--text);
+    padding: 9px 14px; border-radius: 6px; cursor: pointer; font-size: 13px; font-weight: 500;
+  }
+  button:hover { border-color: var(--accent); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button.primary:hover { background: var(--accent-hi); }
+  button:disabled { opacity: .5; cursor: default; }
+  .right { display: flex; flex-direction: column; }
+  .preview-wrap {
+    flex: 1; display: flex; align-items: center; justify-content: center;
+    background: repeating-conic-gradient(#33373e 0% 25%, #2b2f35 0% 50%) 50%/22px 22px;
+    border: 1px solid var(--border); border-radius: 8px; min-height: 320px; padding: 16px; position: relative;
+  }
+  .preview-wrap img { max-width: 100%; max-height: 70vh; image-rendering: auto;
+    box-shadow: 0 6px 26px rgba(0,0,0,.5); background: #fff; }
+  .placeholder { color: var(--muted); text-align: center; font-size: 13px; }
+  .status { margin: 12px 0; padding: 10px 12px; border-radius: 6px; font-size: 13px;
+    background: var(--panel2); border: 1px solid var(--border); white-space: pre-wrap; word-break: break-word; }
+  .status.ok { border-color: var(--ok); }
+  .status.err { border-color: var(--err); color: #ffd8d4; }
+  .meta { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; font-size: 12px; margin-top: 10px; }
+  .meta dt { color: var(--muted); }
+  .meta dd { margin: 0; font-family: var(--mono); word-break: break-all; }
+  details { margin-top: 12px; }
+  details summary { cursor: pointer; color: var(--muted); font-size: 12px; }
+  details pre { background: var(--panel2); border: 1px solid var(--border); border-radius: 6px;
+    padding: 10px; overflow: auto; max-height: 240px; font-size: 11px; }
+  .spinner { width: 34px; height: 34px; border: 3px solid var(--border); border-top-color: var(--accent);
+    border-radius: 50%; animation: spin .8s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .hint { font-size: 11px; color: var(--muted); margin-top: 6px; line-height: 1.5; }
+  code { font-family: var(--mono); background: var(--panel2); padding: 1px 5px; border-radius: 4px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>ZSK Web API · Preview</h1>
+  <span class="sub">RequestType <code>CreatePNG</code> → REST <code>POST .../StitchJob</code></span>
+</header>
+
+<div class="layout">
+  <!-- ───────────── Controls ───────────── -->
+  <div class="col left">
+    <fieldset>
+      <legend>Endpoint</legend>
+      <label>Service URL (.svc – without /StitchJob)</label>
+      <input type="url" id="endpoint" value="https://renderer.zsk.de/ZskWebApiService.svc">
+      <label>WebApiLicense</label>
+      <input type="text" id="license" value="" placeholder="XXXXX-XXXXX-XXXXX-XXXXX-XXXXX">
+    </fieldset>
+
+    <fieldset>
+      <legend>Monogram</legend>
+      <label>Text (one line = one text entry)</label>
+      <textarea id="text" rows="2">ZSK Web API</textarea>
+      <label>FontFamily <span id="fontCount" class="hint" style="display:inline-block;margin:0"></span></label>
+      <div class="row">
+        <input type="text" id="fontFamily" value="Arial" autocomplete="off" placeholder="Select or type a font">
+        <button type="button" id="loadFontsBtn" style="flex:0 0 auto">Load fonts</button>
+      </div>
+      <div class="row">
+        <div class="narrow">
+          <label>Size (mm)</label>
+          <input type="number" id="fontSize" value="10" step="0.5" min="1">
+        </div>
+        <div class="narrow">
+          <label>Needle</label>
+          <input type="number" id="usedNeedle" value="1" min="1">
+        </div>
+        <div></div>
+      </div>
+      <label>Stitch parameter (TextStitchParameter) <span id="paramCount" class="hint" style="display:inline-block;margin:0"></span></label>
+      <div class="row">
+        <select id="stitchParam">
+          <option>Premium</option>
+          <option>Standard</option>
+          <option>Fast</option>
+        </select>
+        <button type="button" id="loadSettingsBtn" style="flex:0 0 auto">Load settings</button>
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>Needle colors (max 24) <span id="needleCount" class="hint" style="display:inline-block;margin:0"></span></legend>
+      <label>Thread list (Garnliste)</label>
+      <div class="row">
+        <select id="garnliste"><option value="">— no folder loaded —</option></select>
+        <button type="button" id="garnFolderBtn" style="flex:0 0 auto">Choose folder…</button>
+        <input type="file" id="garnFolder" webkitdirectory multiple style="display:none">
+      </div>
+      <div class="hint">Choose the folder <code>C:\ProgramData\BasePac10ASP\Garnhersteller</code>, then select a list. Click a needle's color field to pick a color (shows ID + swatch); you can also type a color number.</div>
+      <div id="needles" style="margin-top:10px"></div>
+      <div class="btns" style="margin-top:8px">
+        <button type="button" id="addNeedleBtn">+ Add needle</button>
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>TrueView</legend>
+      <div class="row">
+        <div><label>Thread thickness</label><input type="number" id="tvStrich" value="300"></div>
+        <div><label>Brightness</label><input type="number" id="tvHell" value="100"></div>
+      </div>
+      <div class="inline"><input type="checkbox" id="tvBelEin" checked><label for="tvBelEin">Lighting on</label></div>
+      <label>Lighting angle</label>
+      <input type="number" id="tvWinkel" value="90">
+      <div class="inline"><input type="checkbox" id="tvAusEin" checked><label for="tvAusEin">Fade-out active</label></div>
+      <label>Fade-out from</label>
+      <input type="number" id="tvAusAb" value="127">
+    </fieldset>
+
+    <fieldset>
+      <legend>Output</legend>
+      <div class="row">
+        <div><label>PngResolution (dpi)</label><input type="number" id="resolution" value="254"></div>
+        <div class="narrow"><label>ServerVersion</label><input type="number" id="serverVersion" value="3"></div>
+      </div>
+    </fieldset>
+
+    <div class="btns" style="margin-bottom:14px">
+      <button id="buildBtn" type="button">Build JSON from form</button>
+    </div>
+
+    <fieldset>
+      <legend>Request JSON (sent as body)</legend>
+      <textarea id="payload" rows="16" spellcheck="false"></textarea>
+      <div class="hint">Generated automatically from the form and sent verbatim as the body (Content-Type <code>text/plain</code>). Once you edit it manually, your version is kept — "Build JSON from form" overwrites it again.</div>
+    </fieldset>
+
+    <div class="btns" style="flex-wrap:wrap">
+      <button class="primary" id="sendBtn" type="button">Preview</button>
+      <button id="tcBtn" type="button">TC</button>
+      <button id="tbfBtn" type="button">TBF</button>
+      <button id="dstBtn" type="button">DST</button>
+      <button id="dszBtn" type="button">DSZ</button>
+      <button id="downloadBtn" type="button" disabled>Save PNG</button>
+    </div>
+  </div>
+
+  <!-- ───────────── Preview ───────────── -->
+  <div class="col right">
+    <div class="preview-wrap" id="previewWrap">
+      <div class="placeholder" id="placeholder">No preview yet.<br>Click "Request preview".</div>
+      <img id="previewImg" style="display:none" alt="Preview">
+    </div>
+
+    <div class="status" id="status" style="display:none"></div>
+
+    <dl class="meta" id="meta" style="display:none">
+      <dt>HTTP</dt><dd id="mHttp">–</dd>
+      <dt>Success</dt><dd id="mSuccess">–</dd>
+      <dt>Duration (client)</dt><dd id="mTime">–</dd>
+      <dt>NeedleColor</dt><dd id="mNeedleColor">–</dd>
+      <dt>NeedleSequence</dt><dd id="mNeedleSeq">–</dd>
+      <dt>ServerVersion</dt><dd id="mServerVer">–</dd>
+    </dl>
+
+    <details id="rawDetails" style="display:none">
+      <summary>Raw response (RequestData truncated)</summary>
+      <pre id="rawJson"></pre>
+    </details>
+
+    <div class="hint" style="margin-top:18px">
+      <strong>CORS note:</strong> This page calls the service directly from the browser.
+      The Content-Type <code>text/plain</code> avoids a preflight (OPTIONS). For the browser to be
+      allowed to read the response, however, the server must send the header
+      <code>Access-Control-Allow-Origin</code>. If it is missing, the call fails with "Failed to fetch" –
+      in that case serve this page from the same host or reach the service through a server-side proxy.
+    </div>
+  </div>
+</div>
+
+<!-- shared custom dropdowns (color: swatch + ID; font: full list, no pre-filter) -->
+<div id="colorDropdown" class="cd"></div>
+<div id="fontDropdown" class="cd"></div>
+
+<script>
+  const $ = id => document.getElementById(id);
+
+  function hexToRgb(hex) {
+    const m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex.trim());
+    return m ? { r: parseInt(m[1],16), g: parseInt(m[2],16), b: parseInt(m[3],16) } : { r:0,g:0,b:0 };
+  }
+
+  function buildRequest() {
+    const lines = $('text').value.split(/\r?\n/).map(s => s).filter(s => s.length > 0);
+    const needles = [...document.querySelectorAll('#needles .needle-row')].map(row => {
+      const c = hexToRgb(row.querySelector('.nSwatch').value);
+      return { Red: c.r, Green: c.g, Blue: c.b, Name: row.querySelector('.nName').value };
+    });
+    const req = {
+      RequestType: "CreatePNG",
+      Monograms: [{
+        Text: lines.length ? lines : [""],
+        FontFamily: $('fontFamily').value,
+        FontSizeMM: parseFloat($('fontSize').value) || 0,
+        UsedNeedle: parseInt($('usedNeedle').value) || 1,
+        XposMM: 0.0,
+        YposMM: 0.0,
+        HorizontalAlignment: 0,
+        TextBendProcent: 0.0,
+        TextStitchParameter: $('stitchParam').value
+      }],
+      Needle: needles.length ? needles : [{ Red: 0, Green: 0, Blue: 0, Name: "" }],
+      TrueView: {
+        Strichdicke: String($('tvStrich').value),
+        Helligkeit: String($('tvHell').value),
+        BeleuchtungEin: $('tvBelEin').checked ? "1" : "0",
+        BeleuchtungWinkel: String($('tvWinkel').value),
+        AusblendenAktiv: $('tvAusEin').checked ? "1" : "0",
+        AusblendenAb: String($('tvAusAb').value)
+      },
+      PngResolution: parseInt($('resolution').value) || 254,
+      ServerVersion: parseInt($('serverVersion').value) || 3,
+      WebApiLicense: $('license').value
+    };
+    $('payload').value = JSON.stringify(req, null, 2);
+  }
+
+  function setStatus(msg, kind) {
+    const el = $('status');
+    el.style.display = 'block';
+    el.className = 'status' + (kind ? ' ' + kind : '');
+    el.textContent = msg;
+  }
+
+  let lastBlobUrl = null, lastPng = null;
+
+  // ── Needle colors + thread lists (Garnhersteller) ──────────────────────────
+  let garnLists = {};            // name -> parsed thread list { Manufacturer, Name, Colors[] }
+  let currentColors = [];        // colors of the currently selected list
+  let colorByNumber = new Map(); // ColorNumber -> color object
+  let cdActiveInput = null;      // the .nClr input the color dropdown is open for
+  let fontList = [];             // loaded font names (FontFamily dropdown)
+  let fdOpen = false;            // whether the font dropdown is open
+
+  function rgbToHex(r, g, b) {
+    const h = n => Math.max(0, Math.min(255, n | 0)).toString(16).padStart(2, '0');
+    return '#' + h(r) + h(g) + h(b);
+  }
+
+  function renumberNeedles() {
+    const rows = document.querySelectorAll('#needles .needle-row');
+    rows.forEach((r, i) => r.querySelector('.nIdx').textContent = (i + 1) + '.');
+    $('needleCount').textContent = '· ' + rows.length + ' / 24';
+    $('addNeedleBtn').disabled = rows.length >= 24;
+  }
+
+  function addNeedle(hex = '#ff0000', name = '') {
+    if (document.querySelectorAll('#needles .needle-row').length >= 24) return;
+    const row = document.createElement('div');
+    row.className = 'needle-row';
+    const idx = document.createElement('span'); idx.className = 'nIdx';
+    const clr = document.createElement('input');
+    clr.type = 'text'; clr.className = 'nClr'; clr.placeholder = 'Color no.'; clr.autocomplete = 'off';
+    const sw = document.createElement('input'); sw.type = 'color'; sw.className = 'nSwatch'; sw.value = hex;
+    const nm = document.createElement('input'); nm.type = 'text'; nm.className = 'nName'; nm.placeholder = 'Name'; nm.value = name;
+    const del = document.createElement('button'); del.type = 'button'; del.className = 'nDel'; del.textContent = '×'; del.title = 'Remove';
+    row.append(idx, clr, sw, nm, del);
+    $('needles').appendChild(row);
+    renumberNeedles();
+  }
+
+  // Read all *.json thread lists from a chosen folder (browsers cannot read the
+  // server path directly, so the user picks the Garnhersteller folder once).
+  async function readGarnFolder(fileList) {
+    const files = [...fileList].filter(f => /\.json$/i.test(f.name));
+    if (!files.length) { setStatus('No *.json thread lists found in the selected folder.', 'err'); return; }
+    garnLists = {};
+    let ok = 0, failed = 0;
+    for (const f of files) {
+      try {
+        const obj = JSON.parse(await f.text());
+        if (Array.isArray(obj.Colors)) { garnLists[f.name.replace(/\.json$/i, '')] = obj; ok++; }
+      } catch (e) { failed++; }
+    }
+    const sel = $('garnliste');
+    sel.innerHTML = '';
+    const def = document.createElement('option'); def.value = ''; def.textContent = '— select a thread list —';
+    sel.appendChild(def);
+    Object.keys(garnLists).sort((a, b) => a.localeCompare(b, 'en')).forEach(n => {
+      const o = document.createElement('option'); o.value = n; o.textContent = n; sel.appendChild(o);
+    });
+    setStatus('OK – ' + ok + ' thread lists loaded' + (failed ? ' (' + failed + ' skipped)' : '') + '. Select one above.', 'ok');
+  }
+
+  function loadGarnliste(name) {
+    const list = garnLists[name];
+    currentColors = (list && Array.isArray(list.Colors)) ? list.Colors : [];
+    colorByNumber = new Map();
+    for (const c of currentColors) colorByNumber.set(String(c.ColorNumber), c);
+    if (cdActiveInput) renderColorDropdown(cdActiveInput.value);   // refresh an open dropdown
+    if (name) {
+      setStatus('Thread list "' + name + '"' + (list && list.Manufacturer ? ' (' + list.Manufacturer + ')' : '')
+        + ' – ' + currentColors.length + ' colors. Click a needle color field to pick (ID + swatch).', 'ok');
+    }
+  }
+
+  // ── custom color dropdown: shows a swatch + the ColorNumber (ID) per color ──
+  function positionColorDropdown(input) {
+    const cd = $('colorDropdown');
+    const r = input.getBoundingClientRect();
+    cd.style.left = r.left + 'px';
+    cd.style.top = (r.bottom + 2) + 'px';
+    cd.style.minWidth = Math.max(r.width, 180) + 'px';
+  }
+
+  function renderColorDropdown(filter) {
+    const cd = $('colorDropdown');
+    cd.innerHTML = '';
+    if (!currentColors.length) { cd.innerHTML = '<div class="cd-more">No thread list selected.</div>'; return; }
+    const f = (filter || '').trim().toLowerCase();
+    const matches = f ? currentColors.filter(c => String(c.ColorNumber).toLowerCase().includes(f)) : currentColors;
+    if (!matches.length) { cd.innerHTML = '<div class="cd-more">No match.</div>'; return; }
+    const cap = 300;
+    matches.slice(0, cap).forEach(c => {
+      const hex = rgbToHex(c.R, c.G, c.B);
+      const row = document.createElement('div');
+      row.className = 'cd-row';
+      const sw = document.createElement('span'); sw.className = 'cd-sw'; sw.style.background = hex;
+      const id = document.createElement('span'); id.className = 'cd-id'; id.textContent = String(c.ColorNumber);
+      const rgb = document.createElement('span'); rgb.className = 'cd-rgb'; rgb.textContent = hex;
+      row.append(sw, id, rgb);
+      row.addEventListener('mousedown', e => { e.preventDefault(); applyColorToInput(cdActiveInput, c); closeColorDropdown(); });
+      cd.appendChild(row);
+    });
+    if (matches.length > cap) {
+      const more = document.createElement('div'); more.className = 'cd-more';
+      more.textContent = (matches.length - cap) + ' more – type to filter…';
+      cd.appendChild(more);
+    }
+  }
+
+  function applyColorToInput(input, c) {
+    if (!input) return;
+    const row = input.closest('.needle-row');
+    input.value = String(c.ColorNumber);
+    row.querySelector('.nSwatch').value = rgbToHex(c.R, c.G, c.B);
+    row.querySelector('.nName').value = String(c.ColorNumber);
+    syncFromForm();
+  }
+
+  function openColorDropdown(input) {
+    cdActiveInput = input;
+    positionColorDropdown(input);
+    renderColorDropdown(input.value);
+    $('colorDropdown').style.display = 'block';
+  }
+
+  function closeColorDropdown() {
+    $('colorDropdown').style.display = 'none';
+    cdActiveInput = null;
+  }
+
+  // ── FontFamily custom dropdown: shows the full font list (filter only on type) ──
+  function positionFontDropdown() {
+    const cd = $('fontDropdown');
+    const r = $('fontFamily').getBoundingClientRect();
+    cd.style.left = r.left + 'px';
+    cd.style.top = (r.bottom + 2) + 'px';
+    cd.style.minWidth = Math.max(r.width, 180) + 'px';
+  }
+
+  function renderFontDropdown(filter) {
+    const cd = $('fontDropdown');
+    cd.innerHTML = '';
+    if (!fontList.length) { cd.innerHTML = '<div class="cd-more">No fonts loaded – click "Load fonts".</div>'; return; }
+    const f = (filter || '').trim().toLowerCase();
+    const matches = f ? fontList.filter(n => n.toLowerCase().includes(f)) : fontList;
+    if (!matches.length) { cd.innerHTML = '<div class="cd-more">No match.</div>'; return; }
+    const cap = 500;
+    matches.slice(0, cap).forEach(name => {
+      const row = document.createElement('div');
+      row.className = 'cd-row';
+      const id = document.createElement('span'); id.className = 'cd-id'; id.textContent = name;
+      row.appendChild(id);
+      row.addEventListener('mousedown', e => { e.preventDefault(); $('fontFamily').value = name; closeFontDropdown(); syncFromForm(); });
+      cd.appendChild(row);
+    });
+    if (matches.length > cap) {
+      const more = document.createElement('div'); more.className = 'cd-more';
+      more.textContent = (matches.length - cap) + ' more – type to filter…';
+      cd.appendChild(more);
+    }
+  }
+
+  function openFontDropdown() {
+    fdOpen = true;
+    positionFontDropdown();
+    renderFontDropdown('');   // ALL fonts on open – no pre-filter by the current value ("Arial")
+    $('fontDropdown').style.display = 'block';
+  }
+
+  function closeFontDropdown() {
+    $('fontDropdown').style.display = 'none';
+    fdOpen = false;
+  }
+
+  function populateFonts(fonts) {
+    fontList = [...fonts].sort((a, b) => a.localeCompare(b, 'en'));
+    $('fontCount').textContent = '· ' + fonts.length + ' loaded';
+    if (fdOpen) renderFontDropdown('');   // refresh an open dropdown with the full list
+  }
+
+  async function loadFonts() {
+    const base = $('endpoint').value.trim().replace(/\/+$/, '');
+    const url = base + '/StitchJob';
+    // GetFontList = lean request (RequestType/Client/ServerVersion); the license is
+    // sent along because the StitchJob endpoint is license-gated in production (ignored otherwise).
+    const reqBody = JSON.stringify({
+      RequestType: "GetFontList",
+      Client: null,
+      ServerVersion: parseInt($('serverVersion').value) || 3,
+      WebApiLicense: $('license').value
+    }, null, 2);
+
+    const btn = $('loadFontsBtn');
+    const old = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = '…';
+    setStatus('Loading font list from ' + url + ' …');
+
+    try {
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
+        body: reqBody
+      });
+      const text = await res.text();
+      let data = null;
+      try { data = JSON.parse(text); } catch (e) { /* leave null */ }
+
+      if (!res.ok || !data || !data.Success) {
+        const msg = (data && (data.Info || data.RequestData)) || ('HTTP ' + res.status + ' ' + res.statusText);
+        setStatus('Could not load font list:\n' + msg, 'err');
+        return;
+      }
+
+      // RequestData is a JSON string { FontList:[...], KursivList:[...] }
+      let inner = null;
+      try { inner = JSON.parse(data.RequestData); } catch (e) { /* leave null */ }
+      const fonts = inner && Array.isArray(inner.FontList) ? inner.FontList : [];
+
+      if (!fonts.length) {
+        setStatus('Server returned an empty font list.', 'err');
+        return;
+      }
+
+      populateFonts(fonts);
+      setStatus('OK – ' + fonts.length + ' fonts loaded. Pick or type in the FontFamily field.', 'ok');
+    } catch (e) {
+      setStatus('Network/CORS error while loading the font list: ' + e.message
+        + '\n\nThe font list uses the same endpoint as the preview – see the CORS note below.', 'err');
+    } finally {
+      btn.disabled = false;
+      btn.textContent = old;
+    }
+  }
+
+  function populateStitchParams(names) {
+    const sel = $('stitchParam');
+    const prev = sel.value;
+    sel.innerHTML = '';
+    for (const n of names) {
+      const opt = document.createElement('option');
+      opt.value = n;
+      opt.textContent = n;
+      sel.appendChild(opt);
+    }
+    if (names.includes(prev)) sel.value = prev;   // keep the previous selection if still present
+    $('paramCount').textContent = '· ' + names.length + ' loaded';
+    syncFromForm();                                // apply the selected value to the JSON
+  }
+
+  async function loadSettings() {
+    const base = $('endpoint').value.trim().replace(/\/+$/, '');
+    const url = base + '/StitchJob';
+    const reqBody = JSON.stringify({
+      RequestType: "GetFontSettings",
+      Client: null,
+      ServerVersion: parseInt($('serverVersion').value) || 3,
+      WebApiLicense: $('license').value
+    }, null, 2);
+
+    const btn = $('loadSettingsBtn');
+    const old = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = '…';
+    setStatus('Loading font settings from ' + url + ' …');
+
+    try {
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
+        body: reqBody
+      });
+      const text = await res.text();
+      let data = null;
+      try { data = JSON.parse(text); } catch (e) { /* leave null */ }
+
+      if (!res.ok || !data || !data.Success) {
+        const msg = (data && (data.Info || data.RequestData)) || ('HTTP ' + res.status + ' ' + res.statusText);
+        setStatus('Could not load font settings:\n' + msg, 'err');
+        return;
+      }
+
+      // RequestData is a JSON string { TextPresetNames:[...], TextParaPresets:[...] }
+      let inner = null;
+      try { inner = JSON.parse(data.RequestData); } catch (e) { /* leave null */ }
+      const names = inner && Array.isArray(inner.TextPresetNames) ? inner.TextPresetNames : [];
+
+      if (!names.length) {
+        setStatus('Server returned no stitch-parameter names.', 'err');
+        return;
+      }
+
+      populateStitchParams(names);
+      setStatus('OK – ' + names.length + ' stitch parameters loaded.', 'ok');
+    } catch (e) {
+      setStatus('Network/CORS error while loading the font settings: ' + e.message
+        + '\n\nUses the same endpoint as the preview – see the CORS note below.', 'err');
+    } finally {
+      btn.disabled = false;
+      btn.textContent = old;
+    }
+  }
+
+  const RUN_BTNS = ['sendBtn', 'tcBtn', 'tbfBtn', 'dstBtn', 'dszBtn'];
+  function setBusy(busy) { RUN_BTNS.forEach(id => $(id).disabled = busy); }
+
+  // base64 -> Blob URL (kept until the next file response is built)
+  let lastFileUrl = null;
+  function makeBlobUrl(b64) {
+    const bin = atob(b64);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    if (lastFileUrl) URL.revokeObjectURL(lastFileUrl);
+    lastFileUrl = URL.createObjectURL(new Blob([bytes], { type: 'application/octet-stream' }));
+    return { url: lastFileUrl, size: bytes.length };
+  }
+
+  // kind: 'image' (CreatePNG → show the PNG) or 'file' (TC/TBF/DST/DSZ → download binary)
+  async function run(requestType, kind, ext) {
+    const base = $('endpoint').value.trim().replace(/\/+$/, '');
+    const url = base + '/StitchJob';
+
+    // start from the current payload but force the RequestType for this button
+    let obj;
+    try { obj = JSON.parse($('payload').value); }
+    catch (e) { setStatus('Invalid request JSON: ' + e.message, 'err'); return; }
+    obj.RequestType = requestType;
+    const body = JSON.stringify(obj, null, 2);
+
+    setBusy(true);
+    $('downloadBtn').disabled = true;
+    $('placeholder').innerHTML = '<div class="spinner"></div>';
+    $('placeholder').style.display = 'block';
+    $('previewImg').style.display = 'none';
+    $('meta').style.display = 'none';
+    $('rawDetails').style.display = 'none';
+    setStatus('Sending ' + requestType + ' to ' + url + ' …');
+
+    const t0 = performance.now();
+    let res, text;
+    try {
+      res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=UTF-8' }, body });
+      text = await res.text();
+    } catch (e) {
+      setStatus('Network/CORS error: ' + e.message +
+        '\n\nThe server probably does not send an Access-Control-Allow-Origin header, or the URL is not reachable.', 'err');
+      setBusy(false);
+      $('placeholder').textContent = 'Error – see status.';
+      return;
+    }
+    const dt = Math.round(performance.now() - t0);
+
+    let data = null;
+    try { data = JSON.parse(text); } catch (e) { /* leave null */ }
+
+    $('mHttp').textContent = res.status + ' ' + res.statusText;
+    $('mTime').textContent = dt + ' ms';
+    $('meta').style.display = 'grid';
+    setBusy(false);
+
+    if (data === null) {
+      setStatus('Response is not JSON (HTTP ' + res.status + '):\n' + text.slice(0, 800), 'err');
+      $('placeholder').textContent = 'Invalid response.';
+      return;
+    }
+
+    $('mSuccess').textContent = String(data.Success);
+    $('mNeedleColor').textContent = data.NeedleColor || '–';
+    $('mNeedleSeq').textContent = data.NeedleSequence || '–';
+    $('mServerVer').textContent = data.ServerVersion
+      ? (data.ServerVersion.Major + '.' + data.ServerVersion.Minor) : '–';
+
+    // raw view without the huge base64 blob
+    const shallow = Object.assign({}, data);
+    if (shallow.RequestData) shallow.RequestData = '<' + shallow.RequestData.length + ' base64 chars>';
+    $('rawJson').textContent = JSON.stringify(shallow, null, 2);
+    $('rawDetails').style.display = 'block';
+
+    if (res.ok && data.Success && data.RequestData) {
+      if (kind === 'image') {
+        const src = 'data:image/png;base64,' + data.RequestData;
+        const img = $('previewImg');
+        img.src = src;
+        img.style.display = 'block';
+        $('placeholder').style.display = 'none';
+        lastPng = src;
+        $('downloadBtn').disabled = false;
+        setStatus('OK – preview generated (' + dt + ' ms).' + (data.Info ? '\nInfo: ' + data.Info : ''), 'ok');
+      } else {
+        // embroidery file: offer it as a download (browser cannot render TC/TBF/DST/DSZ)
+        const filename = 'preview.' + ext;
+        const { url: fileUrl, size } = makeBlobUrl(data.RequestData);
+        $('placeholder').innerHTML = '';
+        const a = document.createElement('a');
+        a.href = fileUrl; a.download = filename;
+        a.textContent = '⬇ ' + filename + ' (' + size.toLocaleString() + ' bytes)';
+        a.style.color = 'var(--accent-hi)';
+        $('placeholder').appendChild(a);
+        $('placeholder').style.display = 'block';
+        a.click();   // try auto-download; if blocked, the link stays clickable
+        setStatus('OK – ' + requestType + ' generated (' + dt + ' ms), saved as ' + filename
+          + '. Click the link if the download did not start.' + (data.Info ? '\nInfo: ' + data.Info : ''), 'ok');
+      }
+    } else {
+      // error → message is delivered in RequestData / Info
+      const msg = data.Info || data.RequestData || '(no message)';
+      setStatus('Server reported an error (Success=' + data.Success + ', HTTP ' + res.status + '):\n' + msg, 'err');
+      $('placeholder').textContent = 'No result – see status.';
+      $('placeholder').style.display = 'block';
+    }
+  }
+
+  function download() {
+    if (!lastPng) return;
+    const a = document.createElement('a');
+    a.href = lastPng;
+    a.download = 'preview.png';
+    a.click();
+  }
+
+  // The form is the source of truth: every change regenerates the request JSON
+  // live, so the preview always uses the current selection (e.g. the chosen font).
+  // As soon as the user edits the JSON by hand, payloadDirty=true and the form
+  // no longer overwrites it – until "Build JSON from form" is clicked.
+  let payloadDirty = false;
+
+  function syncFromForm() {
+    if (!payloadDirty) buildRequest();
+  }
+
+  document.querySelectorAll('.col.left input, .col.left select, .col.left textarea')
+    .forEach(el => {
+      if (el.id === 'payload') return;        // the JSON itself does not trigger a sync
+      if (el.closest('#needles')) return;     // needle rows are handled via delegation
+      el.addEventListener('input', syncFromForm);
+      el.addEventListener('change', syncFromForm);
+    });
+
+  // Setting .value programmatically (buildRequest) does not fire 'input' –
+  // so this handler only reacts to actual keyboard input by the user.
+  $('payload').addEventListener('input', () => { payloadDirty = true; });
+
+  // Needle rows are added dynamically → event delegation. Entering a color
+  // number resolves it against the selected thread list and fills swatch + name.
+  function onNeedleEvent(e) {
+    const row = e.target.closest('.needle-row');
+    if (!row) return;
+    if (e.target.classList.contains('nClr')) {
+      const c = colorByNumber.get(e.target.value.trim());
+      if (c) {
+        row.querySelector('.nSwatch').value = rgbToHex(c.R, c.G, c.B);
+        row.querySelector('.nName').value = String(c.ColorNumber);
+      }
+      if (cdActiveInput === e.target) renderColorDropdown(e.target.value);
+    }
+    syncFromForm();
+  }
+  $('needles').addEventListener('input', onNeedleEvent);
+  $('needles').addEventListener('change', onNeedleEvent);
+  $('needles').addEventListener('click', e => {
+    if (!e.target.classList.contains('nDel')) return;
+    if (document.querySelectorAll('#needles .needle-row').length <= 1) return;   // keep at least one
+    e.target.closest('.needle-row').remove();
+    renumberNeedles();
+    syncFromForm();
+  });
+
+  // custom color dropdown (swatch + ID) for the per-needle color field
+  $('needles').addEventListener('focusin', e => {
+    if (e.target.classList.contains('nClr')) openColorDropdown(e.target);
+  });
+  document.addEventListener('mousedown', e => {
+    if (!cdActiveInput) return;
+    if (e.target === cdActiveInput || $('colorDropdown').contains(e.target)) return;
+    closeColorDropdown();
+  });
+  // FontFamily custom dropdown: opening shows ALL fonts (no pre-filter by "Arial")
+  $('fontFamily').addEventListener('focus', openFontDropdown);
+  $('fontFamily').addEventListener('input', () => { if (fdOpen) renderFontDropdown($('fontFamily').value); });
+  document.addEventListener('mousedown', e => {
+    if (!fdOpen) return;
+    if (e.target === $('fontFamily') || $('fontDropdown').contains(e.target)) return;
+    closeFontDropdown();
+  });
+
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeColorDropdown(); closeFontDropdown(); } });
+  document.querySelector('.col.left').addEventListener('scroll', () => { closeColorDropdown(); closeFontDropdown(); });
+
+  $('buildBtn').addEventListener('click', () => { buildRequest(); payloadDirty = false; });
+  $('sendBtn').addEventListener('click', () => run('CreatePNG', 'image', 'png'));
+  $('tcBtn').addEventListener('click', () => run('CreateTC', 'file', 'z00'));
+  $('tbfBtn').addEventListener('click', () => run('CreateTBF', 'file', 'tbf'));
+  $('dstBtn').addEventListener('click', () => run('CreateDST', 'file', 'dst'));
+  $('dszBtn').addEventListener('click', () => run('CreateDSZ', 'file', 'dsz'));
+  $('downloadBtn').addEventListener('click', download);
+  $('loadFontsBtn').addEventListener('click', loadFonts);
+  $('loadSettingsBtn').addEventListener('click', loadSettings);
+  $('garnFolderBtn').addEventListener('click', () => $('garnFolder').click());
+  $('garnFolder').addEventListener('change', e => readGarnFolder(e.target.files));
+  $('garnliste').addEventListener('change', e => loadGarnliste(e.target.value));
+  $('addNeedleBtn').addEventListener('click', () => { addNeedle(); syncFromForm(); });
+
+  // start with one needle (matches the original red default), then build the JSON
+  addNeedle('#ff0000', 'Red');
+  buildRequest();
+</script>
+</body>
+</html>
